@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
+    // 1. Authenticate user session
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const body = await req.json().catch(() => ({}))
     const { context } = body
     
     let messagesArray = body.messages
@@ -22,109 +31,93 @@ export async function POST(req: NextRequest) {
     const currentQuery = (typeof body.message === 'string' && body.message.trim()) ? body.message : lastUserMsg
     const isAttendanceQuery = /attendance|attend|haziri|hazri|haazri|haaziri|present|absent|aaya|aaye|aayi|chhutti|chutti|bunk|aaj/i.test(currentQuery)
 
-    // Lazy Supabase helper to avoid duplicate client & auth calls
-    let supabaseClient: any = null
-    let authUser: any = null
-    const getSupabaseUser = async () => {
-      if (!supabaseClient) {
-        const { createClient } = require('@/lib/supabase/server')
-        supabaseClient = await createClient()
-        const { data } = await supabaseClient.auth.getUser()
-        authUser = data?.user || null
-      }
-      return { supabase: supabaseClient, user: authUser }
-    }
-
     let finalContext = context
     if (!finalContext) {
-      const { supabase, user } = await getSupabaseUser()
-      if (user) {
-        const { data: students } = await supabase.from('student_fee_summary').select('*').eq('user_id', user.id).eq('status', 'active')
-        if (students) {
-          finalContext = `Student List (Name|Class|Total|Paid|Due|Mobile|Guardian):\n` +
-            students.map((s: any) => `${s.name}|${s.class}|${s.total_fee}|${s.total_paid}|${s.remaining_fee}|${s.mobile || 'N/A'}|${s.guardian_name || 'N/A'}`).join('\n')
-        }
+      const { data: students } = await supabase
+        .from('student_fee_summary')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        
+      if (students) {
+        finalContext = `Student List (Name|Class|Total|Paid|Due|Mobile|Guardian):\n` +
+          students.map((s: any) => `${s.name}|${s.class}|${s.total_fee}|${s.total_paid}|${s.remaining_fee}|${s.mobile || 'N/A'}|${s.guardian_name || 'N/A'}`).join('\n')
       }
     }
 
     // Fetch student attendance data for AI context ONLY if the query is attendance-related.
-    // For fee, student, or general queries, skipping this saves 1-2+ seconds!
     let attendanceContext = ''
     if (isAttendanceQuery) {
       try {
-        const { supabase, user } = await getSupabaseUser()
-        
-        if (user) {
-          const oneMonthAgo = new Date()
-          oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1)
-          const fromDate = oneMonthAgo.toISOString().split('T')[0]
+        const oneMonthAgo = new Date()
+        oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1)
+        const fromDate = oneMonthAgo.toISOString().split('T')[0]
 
-          let allData: any[] = []
-          let from = 0
-          const step = 1000
-          while (from < 5000) {
-            const { data: attendance } = await supabase
-              .from('student_attendance')
-              .select('date, status, student:students!inner(name, class, user_id)')
-              .eq('students.user_id', user.id)
-              .gte('date', fromDate)
-              .order('date', { ascending: false })
-              .range(from, from + step - 1)
+        const allData: any[] = []
+        let from = 0
+        const step = 1000
+        while (from < 5000) {
+          const { data: attendance } = await supabase
+            .from('student_attendance')
+            .select('date, status, student:students!inner(name, class, user_id)')
+            .eq('students.user_id', user.id)
+            .gte('date', fromDate)
+            .order('date', { ascending: false })
+            .range(from, from + step - 1)
+          
+          if (!attendance || attendance.length === 0) break
+          allData.push(...attendance)
+          if (attendance.length < step) break
+          from += step
+        }
+
+        if (allData.length > 0) {
+          const studentsMap: any = {}
+          for (const row of allData) {
+            const sName = row.student?.name || 'Unknown'
+            const sClass = row.student?.class || 'Unknown'
+            const key = sName + '|' + sClass
+            if (!studentsMap[key]) {
+              studentsMap[key] = { name: sName, class: sClass, presentDates: new Set(), absentDates: new Set() }
+            }
+            const dStr = row.date.substring(5) // MM-DD
+            if (row.status === 'present') studentsMap[key].presentDates.add(dStr)
+            else if (row.status === 'absent') studentsMap[key].absentDates.add(dStr)
+          }
+
+          const classMap: any = {}
+          for (const key in studentsMap) {
+            const s = studentsMap[key]
+            if (!classMap[s.class]) classMap[s.class] = []
+            classMap[s.class].push(s)
+          }
+
+          let summary = ''
+          for (const cls in classMap) {
+            const students = classMap[cls]
+            let maxP = -1, maxA = -1
+            let mostP: string[] = [], mostA: string[] = []
             
-            if (!attendance || attendance.length === 0) break
-            allData.push(...attendance)
-            if (attendance.length < step) break
-            from += step
+            for (const s of students) {
+              const pCount = s.presentDates.size
+              const aCount = s.absentDates.size
+              if (pCount > maxP) { maxP = pCount; mostP = [s.name] }
+              else if (pCount === maxP) mostP.push(s.name)
+              if (aCount > maxA) { maxA = aCount; mostA = [s.name] }
+              else if (aCount === maxA) mostA.push(s.name)
+            }
+            
+            summary += '\nClass ' + cls + ':\n'
+            summary += 'Top Present: ' + (mostP.slice(0, 3).join(', ')) + ' (' + maxP + ' days)\n'
+            summary += 'Top Absent: ' + (mostA.slice(0, 3).join(', ')) + ' (' + maxA + ' days)\n'
+            
+            for (const s of students) {
+              const pArr = Array.from(s.presentDates)
+              const aArr = Array.from(s.absentDates)
+              summary += s.name + ' | P:' + pArr.length + ' (' + pArr.slice(0, 5).join(',') + '...) | A:' + aArr.length + ' (' + aArr.slice(0, 5).join(',') + '...)\n'
+            }
           }
-
-          if (allData.length > 0) {
-            const studentsMap: any = {}
-            for (const row of allData) {
-              const sName = row.student?.name || 'Unknown'
-              const sClass = row.student?.class || 'Unknown'
-              const key = sName + '|' + sClass
-              if (!studentsMap[key]) {
-                studentsMap[key] = { name: sName, class: sClass, presentDates: new Set(), absentDates: new Set() }
-              }
-              const dStr = row.date.substring(5) // MM-DD
-              if (row.status === 'present') studentsMap[key].presentDates.add(dStr)
-              else if (row.status === 'absent') studentsMap[key].absentDates.add(dStr)
-            }
-
-            const classMap: any = {}
-            for (const key in studentsMap) {
-              const s = studentsMap[key]
-              if (!classMap[s.class]) classMap[s.class] = []
-              classMap[s.class].push(s)
-            }
-
-            let summary = ''
-            for (const cls in classMap) {
-              const students = classMap[cls]
-              let maxP = -1, maxA = -1
-              let mostP: string[] = [], mostA: string[] = []
-              
-              for (const s of students) {
-                const pCount = s.presentDates.size
-                const aCount = s.absentDates.size
-                if (pCount > maxP) { maxP = pCount; mostP = [s.name] }
-                else if (pCount === maxP) mostP.push(s.name)
-                if (aCount > maxA) { maxA = aCount; mostA = [s.name] }
-                else if (aCount === maxA) mostA.push(s.name)
-              }
-              
-              summary += '\nClass ' + cls + ':\n'
-              summary += 'Top Present: ' + (mostP.slice(0,3).join(', ')) + ' (' + maxP + ' days)\n'
-              summary += 'Top Absent: ' + (mostA.slice(0,3).join(', ')) + ' (' + maxA + ' days)\n'
-              
-              for (const s of students) {
-                const pArr = Array.from(s.presentDates)
-                const aArr = Array.from(s.absentDates)
-                summary += s.name + ' | P:' + pArr.length + ' (' + pArr.slice(0, 5).join(',') + '...) | A:' + aArr.length + ' (' + aArr.slice(0, 5).join(',') + '...)\n'
-              }
-            }
-            attendanceContext = summary
-          }
+          attendanceContext = summary
         }
       } catch (err) {
         console.warn('[AI Chat] Attendance fetch failed:', err)
@@ -187,7 +180,7 @@ ${attendanceContext || (isAttendanceQuery ? 'No attendance records found for thi
       return NextResponse.json({ reply: 'AI service configure nahi hai. Kripya system admin se sampark karein.' }, { status: 500 })
     }
 
-    const models = ['gemini-flash-lite-latest', 'gemini-3.5-flash']
+    const models = ['gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-1.5-flash']
     let response;
     let data;
 

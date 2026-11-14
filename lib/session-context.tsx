@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useState, useEffect } from 'react'
 
 type SessionContextType = {
   academicYear: string
@@ -11,22 +11,32 @@ type SessionContextType = {
 
 const SessionContext = createContext<SessionContextType | undefined>(undefined)
 
+const AVAILABLE_YEARS = ['2024-25', '2025-26', '2026-27', '2027-28']
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
-  const availableYears = ['2024-25', '2025-26', '2026-27', '2027-28']
-  const [isInitialized, setIsInitialized] = useState(false)
+  const availableYears = AVAILABLE_YEARS
   const [academicYear, setAcademicYearState] = useState('2025-26')
+  const [isInitialized, setIsInitialized] = useState(false)
 
   useEffect(() => {
-    const saved = localStorage.getItem('selectedAcademicYear')
-    if (saved && availableYears.includes(saved)) {
-      setAcademicYearState(saved)
+    try {
+      const saved = localStorage.getItem('selectedAcademicYear')
+      if (saved && AVAILABLE_YEARS.includes(saved)) {
+        setAcademicYearState(saved)
+      }
+    } catch {
+      // ignore
     }
     setIsInitialized(true)
   }, [])
 
   const setAcademicYear = (year: string) => {
     setAcademicYearState(year)
-    localStorage.setItem('selectedAcademicYear', year)
+    try {
+      localStorage.setItem('selectedAcademicYear', year)
+    } catch {
+      // ignore
+    }
   }
 
   return (

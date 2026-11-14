@@ -10,23 +10,18 @@ import { getSafeInitialCache, setSafeCache, markAppHydrated } from '@/lib/cache-
 
 export default function StaffPage() {
   const { academicYear } = useSession()
-  const [data, setData] = useState<any>(() => getSafeInitialCache(`staff-cache-${academicYear}`))
-  const [loading, setLoading] = useState<boolean>(() => !getSafeInitialCache(`staff-cache-${academicYear}`))
+  const [data, setData] = useState<any>(null)
+  const [loading, setLoading] = useState<boolean>(true)
   const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
-    markAppHydrated()
-
-    if (!data) {
-      try {
-        const cached = sessionStorage.getItem(`staff-cache-${academicYear}`)
-        if (cached) {
-          const parsed = JSON.parse(cached)
-          setData(parsed)
-          setLoading(false)
-        }
-      } catch (e) {}
-    }
+    try {
+      const cached = sessionStorage.getItem(`staff-cache-${academicYear}`)
+      if (cached) {
+        setData(JSON.parse(cached))
+        setLoading(false)
+      }
+    } catch {}
 
     async function fetchData() {
       const supabase = createClient()
@@ -79,7 +74,7 @@ export default function StaffPage() {
   if (loading && !data) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-zinc-600 dark:text-zinc-400" />
       </div>
     )
   }

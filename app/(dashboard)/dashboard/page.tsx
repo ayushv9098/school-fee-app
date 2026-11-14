@@ -82,15 +82,16 @@ const triggerHaptics = (isTurningOn: boolean) => {
 
 export default function DashboardPage() {
   const { academicYear, isInitialized } = useSession()
+
   const [students, setStudents] = useState<any[]>([])
   const [expenses, setExpenses] = useState<any[]>([])
-  const [schoolName, setSchoolName] = useState('Ayushman Educational Academy')
+  const [schoolName, setSchoolName] = useState<string>('Ayushman Educational Academy')
   const [hidden, setHidden] = useState(true)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState<boolean>(true)
 
   const fetchDashboardData = useCallback(async (showLoading = true) => {
     if (!isInitialized) return
-    if (showLoading && students.length === 0) {
+    if (showLoading) {
       setLoading(true)
     }
 
@@ -145,14 +146,14 @@ export default function DashboardPage() {
         sessionStorage.setItem(`dashboard-cache-${academicYear}`, JSON.stringify({
           students: freshStudents,
           expenses: allExpenses,
-          schoolName: settingsRes.data?.school_name || schoolName
+          schoolName: settingsRes.data?.school_name || 'Ayushman Educational Academy'
         }))
       } catch (e) {}
     } catch (err) {
       console.error('Error fetching dashboard data:', err)
       setLoading(false)
     }
-  }, [academicYear, isInitialized, schoolName, students.length])
+  }, [academicYear, isInitialized])
 
   // 1. Initial Load & Fast Cache Read
   useEffect(() => {
@@ -160,7 +161,6 @@ export default function DashboardPage() {
 
     let hasCached = false
     try {
-      // Check dashboard cache first
       const cached = sessionStorage.getItem(`dashboard-cache-${academicYear}`)
       if (cached) {
         const parsed = JSON.parse(cached)
@@ -173,7 +173,6 @@ export default function DashboardPage() {
         }
       }
 
-      // If no dashboard cache, check students list cache for instant figures
       if (!hasCached) {
         for (let i = 0; i < sessionStorage.length; i++) {
           const key = sessionStorage.key(i)
@@ -193,7 +192,6 @@ export default function DashboardPage() {
       }
     } catch (e) {}
 
-    // Fetch fresh data in background (silent if cached, showing loader only if completely empty)
     fetchDashboardData(!hasCached)
   }, [academicYear, isInitialized, fetchDashboardData])
 
@@ -269,7 +267,7 @@ export default function DashboardPage() {
             Dashboard 
             <span className="inline-flex items-center gap-1 text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md text-[10px] font-bold border border-emerald-100 uppercase tracking-wider">
               <span className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />
-              {academicYear}
+              <span suppressHydrationWarning>{academicYear}</span>
             </span>
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">{schoolName}</p>

@@ -111,7 +111,7 @@ export default function EmailPreviewModal({
               <div className="flex-1">
                 <p className="font-bold text-orange-800 text-sm sm:text-base">⚠️ No Email on File</p>
                 <p className="text-xs sm:text-sm text-orange-700 mt-1">
-                  This student doesn't have an email address. Enter it below:
+                  This student doesn&apos;t have an email address. Enter it below:
                 </p>
                 
                 <input

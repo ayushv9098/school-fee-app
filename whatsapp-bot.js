@@ -87,6 +87,7 @@ async function startBot() {
 
       // Check if user is searching by name/diary page number explicitly
       const lowerText = messageText.toLowerCase();
+      const schoolUserId = process.env.WHATSAPP_SCHOOL_USER_ID;
       if (lowerText.startsWith('fee ') || lowerText.startsWith('fees ')) {
         isDirectQuery = true;
         const queryParts = messageText.split(/\s+/);
@@ -98,20 +99,32 @@ async function startBot() {
           if (/^\d+$/.test(queryText)) {
             // If it is numeric, query by diary_page_number
             console.log(`🔍 Querying by Diary Page Number: ${queryText}`);
-            const { data, error } = await supabase
+            let query = supabase
               .from('student_fee_summary')
               .select('*')
               .eq('diary_page_number', queryText);
+
+            if (schoolUserId) {
+              query = query.eq('user_id', schoolUserId);
+            }
+            
+            const { data, error } = await query;
             
             if (error) throw error;
             students = data || [];
           } else {
             // Else query by student name (case-insensitive, partial match)
             console.log(`🔍 Querying by Name: ${queryText}`);
-            const { data, error } = await supabase
+            let query = supabase
               .from('student_fee_summary')
               .select('*')
               .ilike('name', `%${queryText}%`);
+
+            if (schoolUserId) {
+              query = query.eq('user_id', schoolUserId);
+            }
+            
+            const { data, error } = await query;
             
             if (error) throw error;
             students = data || [];
@@ -123,10 +136,16 @@ async function startBot() {
       if (!isDirectQuery || students.length === 0) {
         if (!isDirectQuery) {
           console.log(`🔍 Querying by Mobile: ${last10Digits}`);
-          const { data, error } = await supabase
+          let query = supabase
             .from('student_fee_summary')
             .select('*')
             .like('mobile', `%${last10Digits}%`);
+
+          if (schoolUserId) {
+            query = query.eq('user_id', schoolUserId);
+          }
+
+          const { data, error } = await query;
 
           if (error) throw error;
           students = data || [];

@@ -128,3 +128,12 @@ input[type=number] {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes softRedBlink {
+  0%, 100% { background-color: transparent; }
+  50% { background-color: rgba(239, 68, 68, 0.45); }
+}
+
+.animate-soft-red {
+  animation: softRedBlink 1.5s infinite ease-in-out;
+}

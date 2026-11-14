@@ -40,6 +40,16 @@ export const metadata: Metadata = {
   creator: 'AV Infratech',
   publisher: 'Ayushman Educational Academy',
   manifest: '/manifest.json',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+  },
   alternates: {
     canonical: 'https://school-fee-app.vercel.app',
   },
@@ -73,6 +83,8 @@ export default function RootLayout({
         <meta name="theme-color" content="#ffffff" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="icon" type="image/x-icon" href="/favicon.ico" />
         <JsonLd />
       </head>
       <body className={geist.className}>
@@ -85,7 +97,7 @@ export default function RootLayout({
           />
           <div className="fade-in-page">{children}</div>
         </SessionProvider>
-        {process.env.NODE_ENV === 'development' && <Agentation />}
+        {process.env.NODE_ENV === 'development' && !process.env.CI && <Agentation />}
         <Script
           id="global-logic"
           strategy="afterInteractive"

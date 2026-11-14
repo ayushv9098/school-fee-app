@@ -117,10 +117,15 @@ export default function ProfilePage() {
 
   async function handleLogout() {
     setLoading(true)
+    if (typeof document !== 'undefined') {
+      document.cookie = 'user-role=; path=/; max-age=0;'
+    }
+    try {
+      sessionStorage.clear()
+    } catch {}
     const supabase = createClient()
     await supabase.auth.signOut()
-    router.push('/login')
-    router.refresh()
+    window.location.href = '/login'
   }
 
   return (

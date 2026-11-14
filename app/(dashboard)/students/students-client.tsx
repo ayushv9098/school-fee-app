@@ -33,51 +33,23 @@ function StudentsListContent() {
   
   const cacheKey = getCacheKey(currentYearFilter, searchInit, classInit, paymentInit, statusInit)
 
-  const [students, setStudents] = useState<any[]>(() => {
-    if (typeof window !== 'undefined' && isInitialized) {
-      try {
-        const cached = sessionStorage.getItem(cacheKey)
-        if (cached) {
-          const parsed = JSON.parse(cached)
-          if (parsed && parsed.length > 0) return parsed
+  const [students, setStudents] = useState<any[]>([])
+  const [loading, setLoading] = useState<boolean>(true)
+
+  // 0ms Cache restoration after mount to prevent SSR hydration mismatches
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isInitialized) return
+    try {
+      const cached = sessionStorage.getItem(cacheKey)
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setStudents(parsed)
+          setLoading(false)
         }
-      } catch (e) {}
-    }
-    return []
-  })
-  
-  const [loading, setLoading] = useState(() => {
-    if (typeof window !== 'undefined' && isInitialized) {
-      try {
-        const cached = sessionStorage.getItem(cacheKey)
-        if (cached && JSON.parse(cached).length > 0) return false
-      } catch (e) {}
-    }
-    return true
-  })
-  
-  const [prevCacheKey, setPrevCacheKey] = useState(cacheKey)
-  const [wasInitialized, setWasInitialized] = useState(isInitialized)
-  if ((prevCacheKey !== cacheKey || (!wasInitialized && isInitialized)) && isInitialized) {
-    setPrevCacheKey(cacheKey)
-    setWasInitialized(isInitialized)
-    let newStudents = []
-    let newLoading = true
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem(cacheKey)
-        if (cached) {
-          const parsed = JSON.parse(cached)
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            newStudents = parsed
-            newLoading = false
-          }
-        }
-      } catch (e) {}
-    }
-    setStudents(newStudents)
-    setLoading(newLoading)
-  }
+      }
+    } catch (e) {}
+  }, [cacheKey, isInitialized])
   
 
   const [search, setSearch] = useState(searchParams.get('search') || '')

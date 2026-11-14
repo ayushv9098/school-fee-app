@@ -82,13 +82,16 @@ function ProgressBarInner() {
 
   useEffect(() => {
     NProgress.done()
-    setIsNavigating(false)
+    const timer = setTimeout(() => {
+      setIsNavigating(false)
+    }, 0)
+    return () => clearTimeout(timer)
   }, [pathname, searchParams])
 
   return (
     <>
       {isNavigating && (
-        <div className="fixed inset-0 bg-white dark:bg-zinc-900/5 backdrop-blur-[1px] z-[9998] pointer-events-none transition-opacity duration-200 animate-in fade-in" />
+        <div className="fixed inset-0 bg-white/40 dark:bg-zinc-950/40 backdrop-blur-[1px] z-[9998] pointer-events-none transition-opacity duration-200 animate-in fade-in" />
       )}
     </>
   )
@@ -102,14 +105,16 @@ export default function ProgressBar() {
           pointer-events: none;
         }
         #nprogress .bar {
-          background: #7C3AED;
-          height: 4px;
+          background: #18181b;
+          height: 3px;
           position: fixed;
           top: 0;
           left: 0;
           width: 100%;
           z-index: 9999;
-          box-shadow: 0 0 10px rgba(124, 58, 237, 0.5);
+        }
+        .dark #nprogress .bar {
+          background: #f4f4f5;
         }
         #nprogress .peg {
           display: block;
@@ -117,7 +122,6 @@ export default function ProgressBar() {
           right: 0px;
           width: 100px;
           height: 100%;
-          box-shadow: 0 0 10px #7C3AED, 0 0 5px #7C3AED;
           opacity: 1.0;
           transform: rotate(3deg) translate(0px, -4px);
         }
@@ -133,10 +137,14 @@ export default function ProgressBar() {
           height: 16px;
           box-sizing: border-box;
           border: solid 2px transparent;
-          border-top-color: #7C3AED;
-          border-left-color: #7C3AED;
+          border-top-color: #18181b;
+          border-left-color: #18181b;
           border-radius: 50%;
           animation: nprogress-spinner 300ms linear infinite;
+        }
+        .dark #nprogress .spinner-icon {
+          border-top-color: #f4f4f5;
+          border-left-color: #f4f4f5;
         }
         @keyframes nprogress-spinner {
           0%   { transform: rotate(0deg); }

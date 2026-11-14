@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { LogOut, Bus, Users, CheckCircle2, XCircle, Loader2, MapPin, ChevronDown, ChevronLeft, ChevronRight, Info, X, Search, Plus, GraduationCap, Pencil, ClipboardList, FileDown, Clock, CalendarCheck, AlertTriangle, PartyPopper } from 'lucide-react'
 import { CLASSES } from '@/lib/constants'
 import dayjs from 'dayjs'
+import { toast } from 'sonner'
 import { pdf, Document, Page as PdfPage, Text, View, StyleSheet } from '@react-pdf/renderer'
 import { getDayType, getHolidayForDate, getMonthWorkingDays, HolidayItem, isSunday } from '@/lib/holidays'
 
@@ -222,8 +223,14 @@ export default function StudentAttendanceDashboard() {
 
   const confirmSignOut = async () => {
     setShowLogoutConfirm(false)
+    if (typeof document !== 'undefined') {
+      document.cookie = 'user-role=; path=/; max-age=0;'
+    }
+    try {
+      sessionStorage.clear()
+    } catch {}
     await supabase.auth.signOut()
-    router.push('/login')
+    window.location.href = '/login'
   }
 
   const getSessionYear = (user: any) => {
@@ -235,7 +242,11 @@ export default function StudentAttendanceDashboard() {
     async function init() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) {
-        router.push('/login')
+        window.location.href = '/login'
+        return
+      }
+      if (user?.user_metadata?.role === 'teacher') {
+        window.location.href = '/teacher/attendance'
         return
       }
       setCurrentUser(user)
@@ -292,7 +303,7 @@ export default function StudentAttendanceDashboard() {
       console.log("init todayAttendanceRes:", todayAttendanceRes)
 
       if (todayAttendanceRes.error) {
-        alert("init todayAttendanceRes error: " + todayAttendanceRes.error.message)
+        toast.error("Failed to load today's attendance: " + todayAttendanceRes.error.message)
       }
 
       if (studentsRes.data) {
@@ -1679,16 +1690,6 @@ export default function StudentAttendanceDashboard() {
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      <style>{`
-        @keyframes softRedBlink {
-          0%, 100% { background-color: transparent; }
-          50% { background-color: rgba(239, 68, 68, 0.45); }
-        }
-        .animate-soft-red {
-          animation: softRedBlink 1.5s infinite ease-in-out;
-        }
-      `}</style>
-
       {/* Top Bar */}
       <div className="bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 px-4 md:px-8 py-4 space-y-3">
         <div className="flex items-center justify-between">

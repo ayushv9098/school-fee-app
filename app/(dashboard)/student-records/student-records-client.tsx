@@ -97,31 +97,11 @@ export default function StudentRecordsClient({ selectedDate }: Props) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<'reports' | 'logins' | 'student-record'>('reports')
 
-  const getInitialCacheData = () => {
-    const sessionYear = typeof window !== 'undefined' ? (localStorage.getItem('selectedAcademicYear') || '2025-26') : '2025-26'
-    return getSafeInitialCache<any>(`student-records-cache-${selectedDate}-${sessionYear}`)
-  }
-
-  const [students, setStudents] = useState<Student[]>(() => {
-    const cached = getInitialCacheData()
-    return cached?.students || []
-  })
-  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>(() => {
-    const cached = getInitialCacheData()
-    return cached?.attendanceRecords || []
-  })
-  const [attendanceStaff, setAttendanceStaff] = useState<Staff[]>(() => {
-    const cached = getInitialCacheData()
-    return cached?.attendanceStaff || []
-  })
-  const [holidays, setHolidays] = useState<HolidayItem[]>(() => {
-    const cached = getInitialCacheData()
-    return cached?.holidays || []
-  })
-  const [loadingData, setLoadingData] = useState(() => {
-    const cached = getInitialCacheData()
-    return !cached
-  })
+  const [students, setStudents] = useState<Student[]>([])
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([])
+  const [attendanceStaff, setAttendanceStaff] = useState<Staff[]>([])
+  const [holidays, setHolidays] = useState<HolidayItem[]>([])
+  const [loadingData, setLoadingData] = useState<boolean>(true)
   const [refreshKey, setRefreshKey] = useState(0)
 
   const [expandedClasses, setExpandedClasses] = useState<Record<string, boolean>>({})

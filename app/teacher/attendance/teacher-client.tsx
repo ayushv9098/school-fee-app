@@ -81,9 +81,15 @@ export default function TeacherAttendanceClient({
   async function handleLogout() {
     if (!confirm('Are you sure you want to logout?')) return
     setIsLoggingOut(true)
+    if (typeof document !== 'undefined') {
+      document.cookie = 'user-role=; path=/; max-age=0;'
+    }
+    try {
+      sessionStorage.clear()
+    } catch {}
+    const supabase = createClient()
     await supabase.auth.signOut()
-    router.push('/teacher-login')
-    router.refresh()
+    window.location.href = '/teacher-login'
   }
 
   useEffect(() => {

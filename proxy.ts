@@ -13,28 +13,13 @@ export default async function proxy(request: NextRequest) {
   }
 
   const pathname = request.nextUrl.pathname
-  const isPublicPage = pathname === '/' || pathname === '/login' || pathname === '/teacher-signup' || pathname === '/teacher-login' || pathname === '/sitemap.xml' || pathname === '/robots.txt'
-
-  // Fast-path for authenticated client-side navigation (RSC requests)
-  // When a user is already browsing the app, avoid redundant remote Supabase network roundtrips on every click!
-  const isRsc = request.headers.get('rsc') === '1' || request.nextUrl.searchParams.has('_rsc')
-  const cachedRole = request.cookies.get('user-role')?.value
-  console.log(`[PROXY] pathname: ${pathname}, isRsc: ${isRsc}, cachedRole: ${cachedRole}`)
-
-  if (isRsc && cachedRole) {
-    // Validate role permissions locally in 0ms without remote fetch
-    if (cachedRole === 'teacher' && !pathname.startsWith('/teacher')) {
-      return NextResponse.redirect(new URL('/teacher/attendance', request.url))
-    }
-    if (cachedRole === 'attendance_staff' && !pathname.startsWith('/student-attendance')) {
-      return NextResponse.redirect(new URL('/student-attendance', request.url))
-    }
-    if (cachedRole === 'admin' && (pathname.startsWith('/teacher') || pathname.startsWith('/student-attendance'))) {
-      return NextResponse.redirect(new URL('/dashboard', request.url))
-    }
-    // Allowed - return response instantly (0ms network delay)
-    return supabaseResponse
-  }
+  const isPublicPage =
+    pathname === '/' ||
+    pathname === '/login' ||
+    pathname === '/teacher-signup' ||
+    pathname === '/teacher-login' ||
+    pathname === '/sitemap.xml' ||
+    pathname === '/robots.txt'
 
   const supabase = createServerClient(
     supabaseUrl,
@@ -59,58 +44,94 @@ export default async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser()
 
-  if (!user && !isPublicPage) {
-    if (!pathname.startsWith('/api')) {
-      supabaseResponse.cookies.delete('user-role')
+  if (!user) {
+    // Delete user-role cookie whenever unauthenticated
+    supabaseResponse.cookies.delete('user-role')
+
+    // 1. Protect all /api/** endpoints from unauthenticated access
+    if (pathname.startsWith('/api')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    // 2. Protect private pages by redirecting to /login
+    if (!isPublicPage) {
       return NextResponse.redirect(new URL('/login', request.url))
+    }
+    return supabaseResponse
+  }
+
+  // User is authenticated - resolve role strictly based on user.id & user.user_metadata
+  // Cookie format is strictly `${user.id}:${role}` so a cookie from one user NEVER applies to another user!
+  const rawCachedCookie = request.cookies.get('user-role')?.value
+  let userRole: 'admin' | 'teacher' | 'attendance_staff' | null = null
+
+  if (rawCachedCookie && rawCachedCookie.startsWith(`${user.id}:`)) {
+    const roleVal = rawCachedCookie.slice(user.id.length + 1)
+    if (roleVal === 'admin' || roleVal === 'teacher' || roleVal === 'attendance_staff') {
+      userRole = roleVal
     }
   }
 
-  if (user) {
-    let userRole = cachedRole
-    if (!userRole) {
+  // If not cached for THIS specific user, resolve accurately
+  if (!userRole) {
+    const metaRole = user.user_metadata?.role
+    if (metaRole === 'attendance_staff') {
+      userRole = 'attendance_staff'
+    } else if (metaRole === 'teacher') {
+      userRole = 'teacher'
+    } else {
+      // Check teachers table by auth_user_id or email
       try {
-        const res = await fetch(`${supabaseUrl}/rest/v1/teachers?select=role&auth_user_id=eq.${user.id}`, {
+        const userEmail = user.email ? encodeURIComponent(user.email) : ''
+        const filter = userEmail 
+          ? `or=(auth_user_id.eq.${user.id},email.eq.${userEmail})`
+          : `auth_user_id=eq.${user.id}`
+        const res = await fetch(`${supabaseUrl}/rest/v1/teachers?select=role&${filter}`, {
           headers: {
-            'apikey': supabaseServiceKey!,
-            'Authorization': `Bearer ${supabaseServiceKey!}`
+            'apikey': supabaseServiceKey || supabaseAnonKey,
+            'Authorization': `Bearer ${supabaseServiceKey || supabaseAnonKey}`
           }
-        });
-        const data = await res.json();
-        userRole = (data && data.length > 0) ? data[0].role : 'admin';
-      } catch (err) {
-        userRole = 'admin';
+        })
+        if (res.ok) {
+          const data = await res.json()
+          userRole = (Array.isArray(data) && data.length > 0 && data[0].role) ? data[0].role : 'admin'
+        } else {
+          userRole = 'admin'
+        }
+      } catch {
+        userRole = 'admin'
       }
     }
+  }
 
-    // Persist role in cookie so subsequent route navigations take 0ms
-    supabaseResponse.cookies.set('user-role', userRole || 'admin', {
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-      sameSite: 'lax',
-      httpOnly: true
-    })
+  // Persist role in cookie scoped to THIS user id
+  supabaseResponse.cookies.set('user-role', `${user.id}:${userRole || 'admin'}`, {
+    path: '/',
+    maxAge: 60 * 60 * 24 * 7, // 7 days
+    sameSite: 'lax',
+    httpOnly: false
+  })
 
-    if (isPublicPage) {
-      if (userRole === 'teacher') return NextResponse.redirect(new URL('/teacher/attendance', request.url))
-      if (userRole === 'attendance_staff') return NextResponse.redirect(new URL('/student-attendance', request.url))
-      return NextResponse.redirect(new URL('/dashboard', request.url))
-    }
+  // Redirect away from public auth pages if already logged in
+  if (isPublicPage) {
+    if (userRole === 'teacher') return NextResponse.redirect(new URL('/teacher/attendance', request.url))
+    if (userRole === 'attendance_staff') return NextResponse.redirect(new URL('/student-attendance', request.url))
+    return NextResponse.redirect(new URL('/dashboard', request.url))
+  }
 
-    if (!pathname.startsWith('/api')) {
-      if (userRole === 'teacher') {
-        if (!pathname.startsWith('/teacher')) {
-          return NextResponse.redirect(new URL('/teacher/attendance', request.url))
-        }
-      } else if (userRole === 'attendance_staff') {
-        if (!pathname.startsWith('/student-attendance')) {
-          return NextResponse.redirect(new URL('/student-attendance', request.url))
-        }
-      } else {
-        // Admins can access everything EXCEPT /teacher/* and /student-attendance/*
-        if (pathname.startsWith('/teacher') || pathname.startsWith('/student-attendance')) {
-          return NextResponse.redirect(new URL('/dashboard', request.url))
-        }
+  if (!pathname.startsWith('/api')) {
+    if (userRole === 'teacher') {
+      if (!pathname.startsWith('/teacher')) {
+        return NextResponse.redirect(new URL('/teacher/attendance', request.url))
+      }
+    } else if (userRole === 'attendance_staff') {
+      if (!pathname.startsWith('/student-attendance')) {
+        return NextResponse.redirect(new URL('/student-attendance', request.url))
+      }
+    } else {
+      // Admin: Has full access to dashboard, settings, student attendance, etc.
+      // Only redirect away from teacher-specific portal
+      if (pathname.startsWith('/teacher')) {
+        return NextResponse.redirect(new URL('/dashboard', request.url))
       }
     }
   }

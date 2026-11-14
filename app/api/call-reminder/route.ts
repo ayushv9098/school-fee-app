@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const MAX_BATCH_CALLS = 10 // Safe cap to prevent serverless timeout (10-15s limit)
 
 export async function POST(req: Request) {
   try {
@@ -12,36 +13,53 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const body = await req.json()
-    const { studentId, students, callAll } = body
+    const body = await req.json().catch(() => ({}))
+    const { studentId, studentIds, callAll } = body
     
-    let targetStudents = []
+    let targetStudents: any[] = []
 
-    if (callAll) {
-      // Fetch all defaulters for this user
+    if (callAll === true) {
+      // Fetch defaulters strictly belonging to this authenticated user
       const { data, error } = await supabase
         .from('student_fee_summary')
         .select('*')
         .eq('user_id', user.id)
         .gt('remaining_fee', 0)
         .eq('status', 'active')
+        .limit(MAX_BATCH_CALLS)
 
       if (error) throw error
       targetStudents = data || []
-    } else if (students && Array.isArray(students)) {
-      targetStudents = students
-    } else if (studentId) {
-       const { data, error } = await supabase
+    } else if (Array.isArray(studentIds) && studentIds.length > 0) {
+      // Strictly sanitize array of IDs and enforce tenant boundary
+      const cleanIds = studentIds
+        .filter((id: unknown): id is string => typeof id === 'string' && id.trim().length > 0)
+        .slice(0, MAX_BATCH_CALLS)
+
+      if (cleanIds.length === 0) {
+        return NextResponse.json({ error: 'Invalid studentIds provided' }, { status: 400 })
+      }
+
+      const { data, error } = await supabase
         .from('student_fee_summary')
         .select('*')
-        .eq('id', studentId)
+        .in('id', cleanIds)
         .eq('user_id', user.id)
-        .single()
+
+      if (error) throw error
+      targetStudents = data || []
+    } else if (typeof studentId === 'string' && studentId.trim()) {
+      const { data, error } = await supabase
+        .from('student_fee_summary')
+        .select('*')
+        .eq('id', studentId.trim())
+        .eq('user_id', user.id)
+        .maybeSingle()
        
-       if (error) throw error
-       targetStudents = [data]
+      if (error) throw error
+      if (data) targetStudents = [data]
     } else {
-      return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid request: provide studentId, studentIds, or callAll: true' }, { status: 400 })
     }
 
     if (targetStudents.length === 0) {
@@ -53,7 +71,7 @@ export async function POST(req: Request) {
       .from('school_settings')
       .select('school_name')
       .eq('user_id', user.id)
-      .single()
+      .maybeSingle()
 
     const schoolName = schoolSettings?.school_name || 'Ayushman Educational Academy'
 
@@ -69,26 +87,26 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'ElevenLabs configuration missing' }, { status: 500 })
     }
 
-    for (const student of targetStudents) {
+    // Process calls with capped loop
+    for (const student of targetStudents.slice(0, MAX_BATCH_CALLS)) {
       try {
         const mobile = student.mobile
-        if (!mobile) {
+        if (!mobile || typeof mobile !== 'string') {
           failed++
           results.push({ id: student.id, name: student.name, status: 'failed', error: 'No mobile number' })
           continue
         }
 
-        // Format to standard Indian number format +91
+        // Format to standard Indian phone number format +91
         const cleanMobile = mobile.replace(/\D/g, '')
         let formattedMobile = cleanMobile
         
         if (cleanMobile.length === 10) {
           formattedMobile = `+91${cleanMobile}`
         } else if (!cleanMobile.startsWith('+') && !cleanMobile.startsWith('91')) {
-           // fallback just prefix +91 if length is slightly off, though ideally it should be exact.
-           formattedMobile = `+91${cleanMobile}`
+          formattedMobile = `+91${cleanMobile}`
         } else if (!cleanMobile.startsWith('+')) {
-           formattedMobile = `+${cleanMobile}`
+          formattedMobile = `+${cleanMobile}`
         }
 
         const response = await fetch('https://api.elevenlabs.io/v1/convai/twilio/outbound-call', {
@@ -100,32 +118,31 @@ export async function POST(req: Request) {
           body: JSON.stringify({
             agent_id: agentId,
             agent_phone_number_id: phoneNumberId,
-            to_number: formattedMobile,
-            dynamic_variables: {
-              student_name: student.name || '',
-              guardian_name: student.guardian_name || 'Parent',
-              class_name: student.class || '',
-              remaining_fee: student.remaining_fee || 0,
-              total_fee: student.total_fee || 0,
-              school_name: schoolName
+            to_phone_number: formattedMobile,
+            conversation_initiation_client_data: {
+              dynamic_variables: {
+                student_name: student.name,
+                class_name: student.class || '',
+                due_amount: String(student.remaining_fee || 0),
+                school_name: schoolName,
+                guardian_name: student.guardian_name || 'Abhibhavak'
+              }
             }
           })
         })
 
         if (!response.ok) {
-          const errorData = await response.text()
-          console.error(`Call failed for ${student.name}:`, errorData)
+          const errText = await response.text()
           failed++
-          results.push({ id: student.id, name: student.name, status: 'failed', error: 'API Error' })
+          results.push({ id: student.id, name: student.name, status: 'failed', error: errText })
         } else {
+          const callData = await response.json()
           successful++
-          results.push({ id: student.id, name: student.name, status: 'success' })
+          results.push({ id: student.id, name: student.name, status: 'initiated', call_id: callData.call_id || callData.conversation_id })
         }
 
-        // Rate limit: 1 second delay between calls
-        await delay(1000)
+        await delay(500)
       } catch (err: any) {
-        console.error(`Error calling ${student.name}:`, err)
         failed++
         results.push({ id: student.id, name: student.name, status: 'failed', error: err.message })
       }
@@ -138,9 +155,8 @@ export async function POST(req: Request) {
       failed,
       results
     })
-
   } catch (error: any) {
-    console.error('Call reminder API Error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('Call Reminder Error:', error)
+    return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 })
   }
 }

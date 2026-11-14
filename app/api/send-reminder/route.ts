@@ -1,17 +1,29 @@
 import { Resend } from 'resend'
 import { NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
 
-const resend = new Resend(process.env.RESEND_API_KEY)
+function escapeHtml(str: string): string {
+  if (typeof str !== 'string') return ''
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
+}
 
-// ✅ IMPROVED EMAIL TEMPLATE
+function isValidEmail(email: string): boolean {
+  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+}
+
 function generateEmailTemplate({ 
   studentName, 
   className, 
-  remainingFee,
-  totalFee,
-  schoolName = 'Ayushman Educational Academy',
+  remainingFee, 
+  totalFee, 
+  schoolName = 'Ayushman Educational Academy', 
   dueDate 
-}: {
+}: { 
   studentName: string
   className: string
   remainingFee: number
@@ -19,62 +31,60 @@ function generateEmailTemplate({
   schoolName?: string
   dueDate?: string
 }) {
-  const percentage = totalFee ? Math.round((remainingFee / totalFee) * 100) : 0
+  const safeStudentName = escapeHtml(studentName)
+  const safeClassName = escapeHtml(className)
+  const safeSchoolName = escapeHtml(schoolName)
+  const safeDueDate = dueDate ? escapeHtml(dueDate) : ''
+  const percentage = totalFee && totalFee > 0 ? Math.round((remainingFee / totalFee) * 100) : 0
   
   return {
-    subject: `⚠️ Fee Payment Reminder - ₹${remainingFee.toLocaleString('en-IN')} Pending`,
+    subject: `Fee Payment Reminder - ₹${remainingFee.toLocaleString('en-IN')} Pending`,
     html: `
       <!DOCTYPE html>
       <html>
       <head>
+        <meta charset="utf-8">
         <style>
-          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-          .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 10px 10px 0 0; text-align: center; }
-          .content { background: #f9f9f9; padding: 30px; border: 1px #e0e0e0 solid; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #18181b; }
+          .container { max-width: 600px; margin: 0 auto; padding: 24px; }
+          .header { background: #18181b; color: white; padding: 28px; border-radius: 12px 12px 0 0; text-align: center; }
+          .content { background: #fafafa; padding: 28px; border: 1px #e4e4e7 solid; }
           .fee-box { background: white; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #dc2626; }
-          .amount { font-size: 32px; color: #dc2626; font-weight: bold; }
-          .footer { background: #f3f4f6; padding: 20px; text-align: center; font-size: 12px; color: #666; border-radius: 0 0 10px 10px; }
-          .btn { background: #7c3aed; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; margin: 15px 0; }
-          .student-info { background: #fff; padding: 15px; border-radius: 8px; margin: 10px 0; }
+          .amount { font-size: 28px; color: #dc2626; font-weight: bold; }
+          .footer { background: #f4f4f5; padding: 20px; text-align: center; font-size: 12px; color: #71717a; border-radius: 0 0 12px 12px; }
+          .student-info { background: #fff; padding: 16px; border-radius: 8px; margin: 12px 0; border: 1px solid #e4e4e7; }
         </style>
       </head>
       <body>
         <div class="container">
           <div class="header">
-            <h1>📚 ${schoolName}</h1>
-            <p style="margin: 10px 0 0 0; opacity: 0.9;">Fee Payment Reminder</p>
+            <h1 style="margin: 0; font-size: 22px;">${safeSchoolName}</h1>
+            <p style="margin: 6px 0 0 0; opacity: 0.8; font-size: 14px;">Fee Payment Reminder</p>
           </div>
           
           <div class="content">
             <p>Dear Parent/Guardian,</p>
-            <p>We hope this message finds you well. This is a friendly reminder regarding the pending fee payment for your ward.</p>
+            <p>This is a friendly reminder regarding the pending school fee payment for your ward.</p>
             
             <div class="student-info">
-              <h3>👨‍🎓 Student Details</h3>
-              <p><strong>Name:</strong> ${studentName}</p>
-              <p><strong>Class:</strong> ${className}</p>
-              ${dueDate ? `<p><strong>Due Date:</strong> ${dueDate}</p>` : ''}
+              <h3 style="margin-top: 0; font-size: 15px;">Student Details</h3>
+              <p style="margin: 4px 0;"><strong>Name:</strong> ${safeStudentName}</p>
+              <p style="margin: 4px 0;"><strong>Class:</strong> ${safeClassName}</p>
+              ${safeDueDate ? `<p style="margin: 4px 0;"><strong>Due Date:</strong> ${safeDueDate}</p>` : ''}
             </div>
             
             <div class="fee-box">
-              <h3>💰 Pending Amount</h3>
+              <h3 style="margin-top: 0; font-size: 15px;">Pending Amount</h3>
               <p class="amount">₹${remainingFee.toLocaleString('en-IN')}</p>
-              ${totalFee ? `<p>Total Fee: ₹${totalFee.toLocaleString('en-IN')} (${percentage}% pending)</p>` : ''}
+              ${totalFee ? `<p style="margin: 4px 0; font-size: 13px; color: #71717a;">Total Fee: ₹${totalFee.toLocaleString('en-IN')} (${percentage}% pending)</p>` : ''}
             </div>
             
-            <p style="text-align: center;">
-              <a href="#" class="btn">💳 Pay Now</a>
-            </p>
-            
-            <p>Please clear the dues at your earliest convenience to avoid any late fee charges.</p>
-            <p>If you have already paid, please disregard this reminder.</p>
+            <p style="font-size: 13px; color: #52525b;">Please clear the dues at your earliest convenience. If you have already paid, please disregard this reminder.</p>
           </div>
           
           <div class="footer">
-            <p><strong>${schoolName}</strong></p>
-            <p>This is an automated message. Please do not reply to this email.</p>
-            <p>© ${new Date().getFullYear()} ${schoolName}. All rights reserved.</p>
+            <p style="margin: 0;"><strong>${safeSchoolName}</strong></p>
+            <p style="margin: 4px 0;">This is an automated message.</p>
           </div>
         </div>
       </body>
@@ -85,50 +95,69 @@ function generateEmailTemplate({
 
 export async function POST(req: Request) {
   try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // Authorize: Verify admin access (staff/teachers forbidden)
+    const { data: teacherProfile } = await supabase
+      .from('teachers')
+      .select('id, role')
+      .eq('auth_user_id', user.id)
+      .maybeSingle()
+
+    if (teacherProfile && (teacherProfile.role === 'teacher' || teacherProfile.role === 'attendance_staff')) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 })
+    }
+
+    const resendApiKey = process.env.RESEND_API_KEY
+    if (!resendApiKey) {
+      return NextResponse.json({ error: 'Email service not configured' }, { status: 500 })
+    }
+
+    const body = await req.json().catch(() => ({}))
     const { 
       to, 
       studentName, 
       className, 
-      remainingFee,
-      totalFee,
-      schoolName,
-      dueDate
-    } = await req.json()
+      remainingFee, 
+      totalFee, 
+      schoolName, 
+      dueDate 
+    } = body
 
-    // ✅ VALIDATION
-    if (!to || !studentName || !remainingFee) {
+    if (!to || !isValidEmail(to) || !studentName || remainingFee === undefined || remainingFee === null) {
       return NextResponse.json(
-        { error: 'Missing required fields: to, studentName, remainingFee' }, 
+        { error: 'Missing or invalid required fields: valid email (to), studentName, remainingFee' }, 
         { status: 400 }
       )
     }
 
-    // ✅ GENERATE PROFESSIONAL TEMPLATE
-    const emailContent = generateEmailTemplate({
-      studentName,
-      className,
-      remainingFee,
-      totalFee,
-      schoolName,
-      dueDate
-    })
+    const resend = new Resend(resendApiKey)
 
-    console.log('📧 Sending email to:', to)
-    console.log('📝 Subject:', emailContent.subject)
+    const emailContent = generateEmailTemplate({
+      studentName: String(studentName),
+      className: String(className || ''),
+      remainingFee: Math.max(0, Number(remainingFee) || 0),
+      totalFee: totalFee ? Math.max(0, Number(totalFee)) : undefined,
+      schoolName: schoolName ? String(schoolName) : undefined,
+      dueDate: dueDate ? String(dueDate) : undefined
+    })
 
     const { data, error } = await resend.emails.send({
       from: process.env.EMAIL_FROM || 'onboarding@resend.dev',
-      to,
+      to: to.trim().toLowerCase(),
       subject: emailContent.subject,
       html: emailContent.html,
     })
 
     if (error) {
-      console.error('❌ Email error:', error)
+      console.error('Email error:', error)
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
-
-    console.log('✅ Email sent successfully:', data?.id)
 
     return NextResponse.json({ 
       success: true, 
@@ -136,7 +165,7 @@ export async function POST(req: Request) {
       message: `Email sent successfully to ${to}`
     })
   } catch (error: any) {
-    console.error('❌ Server error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('Server error in send-reminder:', error)
+    return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 })
   }
 }

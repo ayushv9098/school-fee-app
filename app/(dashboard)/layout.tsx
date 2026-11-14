@@ -1,16 +1,37 @@
 'use client'
 
+import { useEffect } from 'react'
 import { DesktopSidebar, MobileSidebar } from '@/components/layout/sidebar'
 import Link from 'next/link'
 import { User, ArrowLeft } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import NotificationsDropdown from '@/components/layout/notifications'
+import { createClient } from '@/lib/supabase/client'
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  // Client-side role guard: strictly prevents attendance staff or teachers from accessing dashboard
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) {
+        window.location.href = '/login'
+        return
+      }
+      if (user.user_metadata?.role === 'attendance_staff') {
+        window.location.href = '/student-attendance'
+        return
+      }
+      if (user.user_metadata?.role === 'teacher') {
+        window.location.href = '/teacher/attendance'
+        return
+      }
+    })
+  }, [])
+
   return (
     <div className="flex h-screen bg-zinc-50 dark:bg-zinc-950">
       <DesktopSidebar />
@@ -43,8 +64,8 @@ function Header() {
       </div>
       <div className="flex items-center gap-2 lg:gap-4">
         <NotificationsDropdown />
-        <Link href="/profile" className="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center">
-          <User className="w-4 h-4 text-violet-600" />
+        <Link href="/profile" className="w-9 h-9 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center hover:bg-zinc-200 dark:hover:bg-zinc-700 transition">
+          <User className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
         </Link>
       </div>
     </header>

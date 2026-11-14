@@ -9,25 +9,21 @@ import { getSafeInitialCache, setSafeCache, markAppHydrated } from '@/lib/cache-
 
 export default function PaymentsPage() {
   const { academicYear } = useSession()
-  const [data, setData] = useState<any>(() => getSafeInitialCache(`payments-cache-${academicYear}`))
-  const [loading, setLoading] = useState<boolean>(() => !getSafeInitialCache(`payments-cache-${academicYear}`))
+  const [data, setData] = useState<any>(null)
+  const [loading, setLoading] = useState<boolean>(true)
 
   useEffect(() => {
     let isCurrent = true
-    markAppHydrated()
 
     const cacheKey = `payments-cache-${academicYear}`
 
-    if (!data) {
-      try {
-        const raw = sessionStorage.getItem(cacheKey)
-        if (raw) {
-          const parsed = JSON.parse(raw)
-          setData(parsed)
-          setLoading(false)
-        }
-      } catch {}
-    }
+    try {
+      const cached = sessionStorage.getItem(cacheKey)
+      if (cached) {
+        setData(JSON.parse(cached))
+        setLoading(false)
+      }
+    } catch {}
 
     async function fetchData() {
       try {
@@ -79,7 +75,7 @@ export default function PaymentsPage() {
   if (loading && !data) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-zinc-600 dark:text-zinc-400" />
       </div>
     )
   }

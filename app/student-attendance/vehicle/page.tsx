@@ -30,16 +30,40 @@ export default function VehicleAttendancePage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [currentUser, setCurrentUser] = useState<any>(null)
+  const [ownerId, setOwnerId] = useState<string>('')
+  const [academicYear, setAcademicYear] = useState<string>('2025-26')
   const todayDate = dayjs().format('YYYY-MM-DD')
 
   useEffect(() => {
     async function init() {
       const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
       setCurrentUser(user)
+
+      let ownerIdVal = user.id
+      if (user?.user_metadata?.role === 'attendance_staff') {
+        const { data: teacher } = await supabase
+          .from('teachers')
+          .select('user_id')
+          .eq('auth_user_id', user.id)
+          .maybeSingle()
+        if (teacher?.user_id) {
+          ownerIdVal = teacher.user_id
+        }
+      }
+      setOwnerId(ownerIdVal)
+
+      let sessionYear = user?.user_metadata?.academic_year || '2025-26'
+      if (user?.user_metadata?.role !== 'attendance_staff') {
+        const local = typeof window !== 'undefined' ? localStorage.getItem('selectedAcademicYear') : null
+        if (local) sessionYear = local
+      }
+      setAcademicYear(sessionYear)
 
       const { data } = await supabase
         .from('vehicles')
         .select('id, name, type')
+        .eq('user_id', ownerIdVal)
         .order('name')
       
       setVehicles(data || [])
@@ -49,7 +73,7 @@ export default function VehicleAttendancePage() {
   }, [])
 
   useEffect(() => {
-    if (!selectedVehicle) return
+    if (!selectedVehicle || !ownerId) return
     
     async function fetchStudentsAndAttendance() {
       setLoading(true)
@@ -57,6 +81,8 @@ export default function VehicleAttendancePage() {
       const { data: stdData } = await supabase
         .from('students')
         .select('id, name, class, address, status')
+        .eq('user_id', ownerId)
+        .eq('academic_year', academicYear)
         .eq('vehicle_id', selectedVehicle)
         .eq('status', 'active')
         .order('name')
@@ -84,7 +110,7 @@ export default function VehicleAttendancePage() {
     }
     
     fetchStudentsAndAttendance()
-  }, [selectedVehicle])
+  }, [selectedVehicle, ownerId, academicYear])
 
   const toggleAttendance = async (studentId: string, currentStatus: string | undefined, forceAbsent = false) => {
     let newStatus = 'present'

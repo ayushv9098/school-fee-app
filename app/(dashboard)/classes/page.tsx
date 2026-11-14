@@ -32,21 +32,8 @@ function getSessionStudents(academicYear: string): any[] {
 
 export default function ClassesPage() {
   const { academicYear } = useSession()
-  const [students, setStudents] = useState<any[]>(() => {
-    return (
-      getSafeInitialCache<any[]>(`classes-cache-${academicYear}`) ||
-      getSafeInitialCache<any>(`dashboard-cache-${academicYear}`)?.students ||
-      []
-    )
-  })
-  const [loading, setLoading] = useState<boolean>(() => {
-    const initial = (
-      getSafeInitialCache<any[]>(`classes-cache-${academicYear}`) ||
-      getSafeInitialCache<any>(`dashboard-cache-${academicYear}`)?.students ||
-      []
-    )
-    return initial.length === 0
-  })
+  const [students, setStudents] = useState<any[]>([])
+  const [loading, setLoading] = useState<boolean>(true)
 
   useEffect(() => {
     let isCurrent = true

@@ -24,17 +24,42 @@ export default function ClassAttendancePage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [currentUser, setCurrentUser] = useState<any>(null)
+  const [ownerId, setOwnerId] = useState<string>('')
+  const [academicYear, setAcademicYear] = useState<string>('2025-26')
   const todayDate = dayjs().format('YYYY-MM-DD')
 
   useEffect(() => {
     async function init() {
       const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
       setCurrentUser(user)
 
-      // Get unique classes from students
+      let ownerIdVal = user.id
+      if (user?.user_metadata?.role === 'attendance_staff') {
+        const { data: teacher } = await supabase
+          .from('teachers')
+          .select('user_id')
+          .eq('auth_user_id', user.id)
+          .maybeSingle()
+        if (teacher?.user_id) {
+          ownerIdVal = teacher.user_id
+        }
+      }
+      setOwnerId(ownerIdVal)
+
+      let sessionYear = user?.user_metadata?.academic_year || '2025-26'
+      if (user?.user_metadata?.role !== 'attendance_staff') {
+        const local = typeof window !== 'undefined' ? localStorage.getItem('selectedAcademicYear') : null
+        if (local) sessionYear = local
+      }
+      setAcademicYear(sessionYear)
+
+      // Get unique classes from students scoped to school owner & session
       const { data } = await supabase
         .from('students')
         .select('class')
+        .eq('user_id', ownerIdVal)
+        .eq('academic_year', sessionYear)
         .eq('status', 'active')
       
       if (data) {
@@ -47,15 +72,17 @@ export default function ClassAttendancePage() {
   }, [])
 
   useEffect(() => {
-    if (!selectedClass) return
+    if (!selectedClass || !ownerId) return
     
     async function fetchStudentsAndAttendance() {
       setLoading(true)
       
-      // Get students for selected class
+      // Get students for selected class scoped to school owner & session
       const { data: stdData } = await supabase
         .from('students')
         .select('id, name, class, guardian_name, status')
+        .eq('user_id', ownerId)
+        .eq('academic_year', academicYear)
         .eq('class', selectedClass)
         .eq('status', 'active')
         .order('name')
@@ -77,12 +104,14 @@ export default function ClassAttendancePage() {
           attMap[record.student_id] = record.status
         })
         setAttendance(attMap)
+      } else {
+        setAttendance({})
       }
       setLoading(false)
     }
     
     fetchStudentsAndAttendance()
-  }, [selectedClass])
+  }, [selectedClass, ownerId, academicYear])
 
   const toggleAttendance = async (studentId: string, currentStatus: string | undefined) => {
     // If not marked, mark present. If present, mark absent. If absent, remove mark.

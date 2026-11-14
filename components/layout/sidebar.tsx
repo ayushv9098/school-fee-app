@@ -258,9 +258,12 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
     if (typeof document !== 'undefined') {
       document.cookie = 'user-role=; path=/; max-age=0;'
     }
+    try {
+      sessionStorage.clear()
+    } catch {}
     const supabase = createClient()
     await supabase.auth.signOut()
-    router.push('/login')
+    window.location.href = '/login'
   }
 
   const onYearChange = (year: string) => {

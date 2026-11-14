@@ -81,8 +81,16 @@ export default function TeacherLoginPage() {
           return
         }
 
-        router.push('/teacher/attendance')
-        router.refresh()
+        if (typeof document !== 'undefined') {
+          document.cookie = `user-role=${data.user.id}:teacher; path=/; max-age=604800; SameSite=Lax`
+        }
+        try {
+          sessionStorage.clear()
+        } catch (e) {}
+
+        window.location.href = '/teacher/attendance'
+        return
+
       }
     } catch (err: any) {
       setError('An unexpected error occurred. Please try again.')
@@ -168,7 +176,7 @@ export default function TeacherLoginPage() {
 
               <div className="text-center pt-4">
                 <p className="text-xs text-zinc-400 font-medium">
-                  Don't have an account?{' '}
+                  Don&apos;t have an account?{' '}
                   <span className="text-violet-600 font-bold hover:underline cursor-help" title="Use the invite link sent by your school admin to sign up.">
                     Ask Admin for Invite
                   </span>
