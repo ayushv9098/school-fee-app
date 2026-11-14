@@ -260,7 +260,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-11 flex items-center justify-center gap-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 text-white text-sm font-medium transition disabled:opacity-70 disabled:cursor-not-allowed shadow-sm active:scale-[0.99]"
+                className="w-full h-11 flex items-center justify-center gap-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium transition disabled:opacity-70 disabled:cursor-not-allowed shadow-sm active:scale-[0.99]"
               >
                 {loading ? (
                   <>
@@ -283,7 +283,7 @@ export default function LoginPage() {
                     setEmail('')
                     setPassword('')
                   }}
-                  className="text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 font-medium disabled:opacity-50"
+                  className="text-sm text-violet-600 hover:text-violet-700 font-medium disabled:opacity-50"
                 >
                   {isLogin
                     ? "Don't have an account? Sign Up"
