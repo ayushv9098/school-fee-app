@@ -1,7 +1,7 @@
 {
-  "name": "Ayushman Educational Academy - Fee Management System",
-  "short_name": "AEA Portal",
-  "description": "Smart School Fee Management & Student Attendance System for Ayushman Educational Academy, Semli Bari. Track fees, manage students, and simplify administration.",
+  "name": "Ayushman Educational Academy",
+  "short_name": "Ayushman Academy",
+  "description": "Official portal of Ayushman Educational Academy, Kundiya Dhaga Road, Semli Bari, District Sehore, Madhya Pradesh. Director: Nilesh Vishwakarma.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

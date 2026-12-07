@@ -1,8 +1,8 @@
 import { ImageResponse } from 'next/og'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
-export const runtime = 'edge'
-
-export const alt = 'Ayushman Educational Academy - Smart School Fee Management System'
+export const alt = 'Ayushman Educational Academy | Semli Bari, Sehore'
 export const size = {
   width: 1200,
   height: 630,
@@ -10,103 +10,143 @@ export const size = {
 export const contentType = 'image/png'
 
 export default async function Image() {
+  const logoBuffer = await readFile(join(process.cwd(), 'public/logo-crest.png'))
+  const logoSrc = `data:image/png;base64,${logoBuffer.toString('base64')}`
+
   return new ImageResponse(
     (
       <div
         style={{
-          background: 'linear-gradient(135deg, #7c3aed 0%, #4c1d95 100%)',
           width: '100%',
           height: '100%',
           display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
+          backgroundColor: '#fafafa',
+          padding: 36,
           fontFamily: 'sans-serif',
-          position: 'relative',
         }}
       >
-        {/* Decorative circles */}
         <div
           style={{
-            position: 'absolute',
-            top: -80,
-            right: -80,
-            width: 300,
-            height: 300,
-            borderRadius: '50%',
-            background: 'rgba(255,255,255,0.08)',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            bottom: -60,
-            left: -60,
-            width: 250,
-            height: 250,
-            borderRadius: '50%',
-            background: 'rgba(255,255,255,0.06)',
-          }}
-        />
-
-        {/* Graduation cap emoji */}
-        <div
-          style={{
-            fontSize: 72,
-            marginBottom: 16,
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            backgroundColor: '#fafafa',
+            border: '2px solid #e4e4e7',
+            borderRadius: 20,
+            padding: '52px 60px',
           }}
         >
-          🎓
-        </div>
+          {/* Header with School Crest */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <div
+              style={{
+                width: 112,
+                height: 112,
+                borderRadius: 20,
+                backgroundColor: '#ffffff',
+                border: '1px solid #e4e4e7',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 8,
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={logoSrc}
+                width={96}
+                height={96}
+                alt="Ayushman Educational Academy Crest"
+                style={{ objectFit: 'contain' }}
+              />
+            </div>
 
-        {/* School Name */}
-        <div
-          style={{
-            fontSize: 56,
-            fontWeight: 800,
-            color: 'white',
-            textAlign: 'center',
-            lineHeight: 1.2,
-            maxWidth: 900,
-            marginBottom: 8,
-          }}
-        >
-          Ayushman Educational Academy
-        </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                padding: '8px 16px',
+                borderRadius: 999,
+                border: '1px solid #e4e4e7',
+                backgroundColor: '#ffffff',
+                fontSize: 15,
+                fontWeight: 600,
+                color: '#52525b',
+                letterSpacing: 1,
+              }}
+            >
+              OFFICIAL PORTAL
+            </div>
+          </div>
 
-        {/* Location */}
-        <div
-          style={{
-            fontSize: 30,
-            fontWeight: 600,
-            color: 'rgba(255,255,255,0.9)',
-            marginBottom: 24,
-          }}
-        >
-          Semli Bari
-        </div>
+          {/* Title & Address */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            <div
+              style={{
+                fontSize: 56,
+                fontWeight: 800,
+                color: '#09090b',
+                lineHeight: 1.12,
+                letterSpacing: -1,
+                marginBottom: 16,
+              }}
+            >
+              Ayushman Educational Academy
+            </div>
+            <div
+              style={{
+                fontSize: 27,
+                fontWeight: 500,
+                color: '#52525b',
+                lineHeight: 1.35,
+              }}
+            >
+              Kundiya Dhaga Road, Semli Bari, Sehore (M.P.)
+            </div>
+          </div>
 
-        {/* Divider line */}
-        <div
-          style={{
-            width: 80,
-            height: 4,
-            backgroundColor: 'rgba(255,255,255,0.5)',
-            borderRadius: 2,
-            marginBottom: 24,
-          }}
-        />
-
-        {/* Tagline */}
-        <div
-          style={{
-            fontSize: 26,
-            fontWeight: 500,
-            color: 'rgba(255,255,255,0.75)',
-            textAlign: 'center',
-          }}
-        >
-          Smart School Fee Management System
+          {/* Footer */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              borderTop: '1px solid #e4e4e7',
+              paddingTop: 24,
+            }}
+          >
+            <div
+              style={{
+                fontSize: 22,
+                fontWeight: 600,
+                color: '#18181b',
+              }}
+            >
+              Director: Nilesh Vishwakarma  ·  +91 9098293521
+            </div>
+            <div
+              style={{
+                fontSize: 18,
+                fontWeight: 600,
+                color: '#71717a',
+              }}
+            >
+              AEA
+            </div>
+          </div>
         </div>
       </div>
     ),

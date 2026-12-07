@@ -1,11 +1,12 @@
 import type { MetadataRoute } from 'next'
+import { SITE_URL } from '@/lib/constants'
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        allow: ['/', '/login'],
         disallow: [
           '/dashboard',
           '/api',
@@ -17,11 +18,17 @@ export default function robots(): MetadataRoute.Robots {
           '/ai',
           '/attendance',
           '/leaves',
+          '/staff',
+          '/student-records',
+          '/call-reminders',
+          '/student-attendance',
           '/profile',
           '/how-to-use',
+          '/offline',
+          '/teacher-signup',
         ],
       },
     ],
-    sitemap: 'https://school-fee-app.vercel.app/sitemap.xml',
+    sitemap: `${SITE_URL}/sitemap.xml`,
   }
 }

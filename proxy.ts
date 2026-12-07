@@ -13,6 +13,10 @@ export default async function proxy(request: NextRequest) {
   }
 
   const pathname = request.nextUrl.pathname
+  if (pathname === '/offline') {
+    return supabaseResponse
+  }
+
   const isPublicPage =
     pathname === '/' ||
     pathname === '/login' ||
@@ -140,5 +144,7 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|json)$).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|favicon\\.ico|sw\\.js|manifest\\.json|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|opengraph-image|twitter-image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|json|ico)$).*)',
+  ],
 }
