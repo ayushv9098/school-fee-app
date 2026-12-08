@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aea-shell-v2'
+const CACHE_NAME = 'aea-shell-v3'
 const OFFLINE_URL = '/offline'
 
 const PRECACHE_URLS = [
@@ -26,19 +26,17 @@ const FALLBACK_HTML = `<!DOCTYPE html>
     :root {
       color-scheme: light dark;
       --bg: #fafafa;
-      --card: #ffffff;
       --surface: #f4f4f5;
       --border: #e4e4e7;
       --text: #18181b;
-      --muted: #52525b;
+      --muted: #71717a;
       --btn-bg: #18181b;
       --btn-fg: #ffffff;
     }
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #09090b;
-        --card: #18181b;
-        --surface: #09090b;
+        --surface: #18181b;
         --border: #27272a;
         --text: #f4f4f5;
         --muted: #a1a1aa;
@@ -53,95 +51,75 @@ const FALLBACK_HTML = `<!DOCTYPE html>
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px 16px;
+      padding: 24px;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
     }
     main {
       width: 100%;
-      max-width: 440px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 28px 24px;
+      max-width: 320px;
       text-align: center;
     }
     .icon-box {
-      width: 44px;
-      height: 44px;
-      margin: 0 auto 16px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      width: 40px;
+      height: 40px;
+      margin: 0 auto 14px;
+      border-radius: 999px;
       background: var(--surface);
+      color: var(--muted);
       display: flex;
       align-items: center;
       justify-content: center;
     }
     h1 {
       margin: 0;
-      font-size: 1.375rem;
+      font-size: 1.25rem;
       line-height: 1.3;
       font-weight: 600;
       letter-spacing: -0.02em;
     }
     .subtitle {
-      margin: 10px 0 0;
+      margin: 8px 0 0;
       font-size: 0.875rem;
-      line-height: 1.55;
-      color: var(--muted);
-    }
-    address {
-      margin: 22px 0 0;
-      padding: 14px 16px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--surface);
-      font-style: normal;
-      text-align: left;
-      font-size: 0.8125rem;
       line-height: 1.5;
       color: var(--muted);
     }
-    address strong {
-      display: block;
-      color: var(--text);
-      font-size: 0.875rem;
-      margin-bottom: 4px;
-    }
-    address a {
-      color: var(--text);
-      font-weight: 500;
-      text-underline-offset: 3px;
-    }
     .actions {
-      margin-top: 20px;
-      display: grid;
-      gap: 10px;
+      margin-top: 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
     }
-    .btn {
+    .btn-primary {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      width: 100%;
       min-height: 42px;
-      padding: 10px 16px;
-      border-radius: 8px;
-      font-size: 0.875rem;
-      font-weight: 500;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    .btn-primary {
+      padding: 10px 20px;
       border: none;
+      border-radius: 12px;
       background: var(--btn-bg);
       color: var(--btn-fg);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
     }
-    .btn-secondary {
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--text);
+    .link {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 4px 8px;
     }
-    .btn:focus-visible, address a:focus-visible {
+    .footer {
+      margin-top: 40px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .btn-primary:focus-visible, .link:focus-visible {
       outline: 2px solid var(--text);
       outline-offset: 2px;
     }
@@ -150,7 +128,7 @@ const FALLBACK_HTML = `<!DOCTYPE html>
 <body>
   <main>
     <div class="icon-box" aria-hidden="true">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 20h.01" />
         <path d="M8.5 16.429a5 5 0 0 1 7 0" />
         <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />
@@ -160,20 +138,13 @@ const FALLBACK_HTML = `<!DOCTYPE html>
         <path d="m2 2 20 20" />
       </svg>
     </div>
-    <h1>You are currently offline</h1>
-    <p class="subtitle">Unable to connect to Ayushman Educational Academy. Please check your Wi-Fi or mobile data connection.</p>
-    <address>
-      <strong>Ayushman Educational Academy</strong>
-      <span>Kundiya Dhaga Road, Semli Bari, District Sehore, Madhya Pradesh</span>
-      <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);">
-        <div>Director: Nilesh Vishwakarma</div>
-        <div>Phone: <a href="tel:+919098293521">9098293521</a></div>
-      </div>
-    </address>
+    <h1>You're offline</h1>
+    <p class="subtitle">Check your internet connection and try again.</p>
     <div class="actions">
-      <button type="button" id="retry-btn" class="btn btn-primary">Retry Connection</button>
-      <a href="/login" class="btn btn-secondary">Back to Login</a>
+      <button type="button" id="retry-btn" class="btn-primary">Try again</button>
+      <a href="/login" class="link">Back to login</a>
     </div>
+    <p class="footer">Ayushman Educational Academy</p>
   </main>
   <script>
     document.getElementById('retry-btn')?.addEventListener('click', function () {

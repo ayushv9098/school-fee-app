@@ -31,7 +31,7 @@ export default function GlobalError({
             onRetry={() => (unstable_retry ?? reset)?.()}
             secondaryAction={
               <a href="/login" className={errorSecondaryButtonClassName}>
-                Back to Login
+                Back to login
               </a>
             }
           />
