@@ -20,8 +20,12 @@ export default function PaymentsPage() {
     try {
       const cached = sessionStorage.getItem(cacheKey)
       if (cached) {
-        setData(JSON.parse(cached))
+        const parsed = JSON.parse(cached)
+        setData(parsed)
         setLoading(false)
+        if (Array.isArray(parsed?.students) && !sessionStorage.getItem(`students-cache-payments-${academicYear}`)) {
+          setSafeCache(`students-cache-payments-${academicYear}`, parsed.students)
+        }
       }
     } catch {}
 
@@ -38,7 +42,7 @@ export default function PaymentsPage() {
         const [paymentsRes, studentsRes] = await Promise.all([
           supabase
             .from('payments')
-            .select('*, students!inner(name, class, total_fee, academic_year, user_id)')
+            .select('*, students!inner(id, name, class, total_fee, academic_year, user_id)')
             .eq('students.academic_year', academicYear)
             .eq('students.user_id', user?.id)
             .order('paid_at', { ascending: false }),
@@ -60,6 +64,7 @@ export default function PaymentsPage() {
         setData(freshData)
         setLoading(false)
         setSafeCache(cacheKey, freshData)
+        setSafeCache(`students-cache-payments-${academicYear}`, freshData.students)
       } catch (err) {
         if (isCurrent) setLoading(false)
       }

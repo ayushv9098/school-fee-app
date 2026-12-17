@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Eye, EyeOff, AlertCircle } from 'lucide-react'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -17,6 +17,7 @@ export default function LoginPage() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
 
   async function handleSubmit(e: React.FormEvent) {
@@ -40,7 +41,7 @@ export default function LoginPage() {
 
         if (signInError) {
           clearTimeout(safetyTimeout)
-          setError(signInError.message === 'Invalid login credentials' ? 'Invalid email or password' : signInError.message)
+          setError(signInError.message === 'Invalid login credentials' ? 'Invalid email or password. Please check and try again.' : signInError.message)
           setLoading(false)
           return
         }
@@ -238,23 +239,47 @@ export default function LoginPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  disabled={loading}
-                  required
-                  className="h-11"
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={isLogin ? 'current-password' : 'new-password'}
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    disabled={loading}
+                    required
+                    className="h-11 pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(prev => !prev)}
+                    disabled={loading}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
                 {!isLogin && (
                   <p className="text-xs text-zinc-400">Minimum 6 characters</p>
                 )}
               </div>
 
               {error && (
-                <p className="text-sm text-red-500 bg-red-50 px-3 py-2 rounded-lg">{error}</p>
+                <div
+                  role="alert"
+                  aria-live="assertive"
+                  className="flex items-start gap-2.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-3.5 py-2.5 text-sm text-red-700 dark:text-red-300"
+                >
+                  <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <p className="leading-snug font-medium">{error}</p>
+                </div>
               )}
 
               <button
@@ -282,6 +307,7 @@ export default function LoginPage() {
                     setName('')
                     setEmail('')
                     setPassword('')
+                    setShowPassword(false)
                   }}
                   className="text-sm text-violet-600 hover:text-violet-700 font-medium disabled:opacity-50"
                 >
@@ -297,7 +323,7 @@ export default function LoginPage() {
         </Card>
 
         <p className="text-center text-xs text-zinc-400 mt-6">
-        © 2026 built by AV Infratech
+        © 2026 Built by AV Infratech
         </p>
       </div>
     </div>

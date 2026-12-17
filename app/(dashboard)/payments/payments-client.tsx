@@ -1,24 +1,28 @@
 'use client'
 import { CustomSelect } from '@/components/ui/custom-select'
 
-import { useState, useMemo } from 'react'
+import Link, { useLinkStatus } from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useState, useMemo, useEffect, useRef } from 'react'
+import NProgress from 'nprogress'
 import { Card, CardContent } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/calculations'
 import dayjs from 'dayjs'
 import isoWeek from 'dayjs/plugin/isoWeek'
 import weekOfYear from 'dayjs/plugin/weekOfYear'
-import { Search, TrendingUp, TrendingDown, CreditCard, Users } from 'lucide-react'
+import { Search, TrendingUp, TrendingDown, CreditCard, Users, Loader2 } from 'lucide-react'
 
 dayjs.extend(isoWeek)
 dayjs.extend(weekOfYear)
 
 interface Payment {
   id: string
+  student_id?: string
   amount: number
   mode: string
   note: string
   paid_at: string
-  students: { name: string; class: string; total_fee: number }
+  students: { id?: string; name: string; class: string; total_fee: number }
 }
 
 interface Student {
@@ -31,6 +35,18 @@ interface Student {
   status: string
 }
 
+function RowPendingIndicator() {
+  const { pending } = useLinkStatus()
+  return (
+    <Loader2
+      className={`w-3.5 h-3.5 text-violet-600 shrink-0 transition-opacity ${
+        pending ? 'opacity-100 animate-spin' : 'opacity-0'
+      }`}
+      aria-hidden="true"
+    />
+  )
+}
+
 export default function PaymentsClient({
   allPayments,
   students,
@@ -38,8 +54,20 @@ export default function PaymentsClient({
   allPayments: Payment[]
   students: Student[]
 }) {
+  const router = useRouter()
+  const prefetchedRouteRef = useRef(false)
   const [filterMonth, setFilterMonth] = useState('all')
   const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    if (prefetchedRouteRef.current) return
+    const firstWithStudent = allPayments.find(p => p.student_id || p.students?.id)
+    const firstId = firstWithStudent?.student_id || firstWithStudent?.students?.id
+    if (firstId) {
+      prefetchedRouteRef.current = true
+      router.prefetch(`/students/${firstId}`)
+    }
+  }, [allPayments, router])
 
   const availableMonths = useMemo(() => {
     const monthsSet = new Set<string>()
@@ -158,20 +186,45 @@ export default function PaymentsClient({
             </CardContent>
           </Card>
         )}
-        {filteredPayments.map(p => (
-          <Card key={p.id}>
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-zinc-900 dark:text-zinc-100">{p.students?.name || '-'}</p>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{p.students?.class || '-'} • {p.mode} • {dayjs(p.paid_at).format('DD MMM YYYY')}</p>
-                  {p.note && <p className="text-xs text-zinc-400 mt-0.5">{p.note}</p>}
+        {filteredPayments.map(p => {
+          const studentId = p.student_id || p.students?.id
+          const cardContent = (
+            <Card className={studentId ? 'transition-all duration-150 hover:shadow-md hover:border-zinc-300 dark:hover:border-zinc-700 group-active:scale-[0.99]' : undefined}>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-zinc-900 dark:text-zinc-100">{p.students?.name || '-'}</p>
+                      {studentId && <RowPendingIndicator />}
+                    </div>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{p.students?.class || '-'} • {p.mode} • {dayjs(p.paid_at).format('DD MMM YYYY')}</p>
+                    {p.note && <p className="text-xs text-zinc-400 mt-0.5">{p.note}</p>}
+                  </div>
+                  <p className="text-lg font-bold text-green-600">{formatCurrency(p.amount)}</p>
                 </div>
-                <p className="text-lg font-bold text-green-600">{formatCurrency(p.amount)}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+              </CardContent>
+            </Card>
+          )
+
+          if (!studentId) {
+            return <div key={p.id}>{cardContent}</div>
+          }
+
+          return (
+            <Link
+              key={p.id}
+              href={`/students/${studentId}`}
+              prefetch={true}
+              onMouseEnter={() => router.prefetch(`/students/${studentId}`)}
+              onTouchStart={() => router.prefetch(`/students/${studentId}`)}
+              onFocus={() => router.prefetch(`/students/${studentId}`)}
+              onClick={() => NProgress.start()}
+              className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+            >
+              {cardContent}
+            </Link>
+          )
+        })}
       </div>
 
     </div>

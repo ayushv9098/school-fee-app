@@ -10,7 +10,11 @@ import Link from 'next/link'
 import { BackButton } from '@/components/ui/back-button'
 import AddPaymentButton from '../[id]/add-payment-button'
 import dayjs from 'dayjs'
-import ReceiptPDF from '@/components/receipt-pdf'
+import dynamic from 'next/dynamic'
+const ReceiptPDF = dynamic(() => import('@/components/receipt-pdf'), {
+  ssr: false,
+  loading: () => <div className="h-10 rounded-xl bg-zinc-100 dark:bg-zinc-800/60 animate-pulse" />,
+})
 import EditStudentButton from './edit-student-button'
 import DeleteStudentButton from './delete-student-button'
 import PaidCard from './paid-card'

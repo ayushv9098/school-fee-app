@@ -116,7 +116,7 @@ export default function TeacherSignupPage() {
         </Suspense>
 
         <p className="text-center text-[10px] text-zinc-400 mt-12 font-bold uppercase tracking-widest opacity-60">
-          © 2026 built by AV Infratech
+          © 2026 Built by AV Infratech
         </p>
       </div>
     </div>
